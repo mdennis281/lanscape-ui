@@ -14,6 +14,7 @@ import type { PresetName } from './stageRegistry';
 import {
   estimateStageTime,
   estimateTotalForSubnet,
+  isFixedCostStage,
   formatEstimate,
 } from './stageEstimates';
 
@@ -86,7 +87,7 @@ function SubnetEstimateBanner({
   const total = estimateTotalForSubnet(stageType, config, subnetIpCount, portLists);
   if (total == null) return null;
 
-  const isFixed = stageType.startsWith('ipv6_');
+  const isFixed = isFixedCostStage(stageType);
   const tCnt = (config.t_cnt as number) ?? 96;
 
   return (
@@ -290,6 +291,51 @@ function ARPDiscoverySettings({ config, onChange }: StageSettingsProps) {
               onChange={(e) => {
                 const v = e.target.value;
                 onChange(setNested(config, 'arp_config', 'timeout', v ? parseFloat(v) : undefined));
+              }}
+            />
+          </div>
+        </div>
+      </SectionGroup>
+      <HostnameFields config={config} onChange={onChange} />
+    </div>
+  );
+}
+
+// ── ARP Query ────────────────────────────────────────────────────────
+
+function ARPQuerySettings({ config, onChange }: StageSettingsProps) {
+  const nt = nested(config, 'neighbor_table_config');
+  return (
+    <div className="stage-settings-body">
+      <ThreadCountField config={config} onChange={onChange} />
+      <SectionGroup
+        title="Neighbor Table Config"
+        summary="Reads the OS ARP table — nothing is sent on the network. Run it after a stage that primes the table (ICMP, Poke) or on a busy network."
+      >
+        <div className="stage-settings-row">
+          <div className="form-group">
+            <label className="form-label">
+              Refresh Interval (s) <HelpTip text="How long to wait for the ARP table to refresh before reading it" />
+            </label>
+            <input
+              type="number" className="form-input form-input-sm" min="0.1" step="0.1"
+              value={(nt.refresh_interval as number) ?? ''} placeholder="2.0"
+              onChange={(e) => {
+                const v = e.target.value;
+                onChange(setNested(config, 'neighbor_table_config', 'refresh_interval', v ? parseFloat(v) : undefined));
+              }}
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label">
+              Command Timeout (s) <HelpTip text="How long to wait for the system ARP command to complete" />
+            </label>
+            <input
+              type="number" className="form-input form-input-sm" min="1" step="0.5"
+              value={(nt.command_timeout as number) ?? ''} placeholder="5.0"
+              onChange={(e) => {
+                const v = e.target.value;
+                onChange(setNested(config, 'neighbor_table_config', 'command_timeout', v ? parseFloat(v) : undefined));
               }}
             />
           </div>
@@ -861,6 +907,8 @@ export function StageSettingsForm({
         return <ICMPDiscoverySettings config={config} onChange={onChange} />;
       case 'arp_discovery':
         return <ARPDiscoverySettings config={config} onChange={onChange} />;
+      case 'arp_query':
+        return <ARPQuerySettings config={config} onChange={onChange} />;
       case 'poke_arp_discovery':
         return <PokeARPDiscoverySettings config={config} onChange={onChange} />;
       case 'icmp_arp_discovery':

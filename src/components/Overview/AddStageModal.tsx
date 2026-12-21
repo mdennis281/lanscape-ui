@@ -7,7 +7,10 @@ import { useState } from 'react';
 import { Modal } from '../Modal';
 import { STAGE_REGISTRY, type StageMeta } from '../Settings/stageRegistry';
 import { StageConfigPanel } from '../Settings/StageConfigPanel';
-import { useScanStore } from '../../store';
+import { StageBetaBadge } from '../Settings/StageBadges';
+import { blockedReasonFor, useStageAvailability } from '../Settings/useStageAvailability';
+import { useScanStore, useUIStore } from '../../store';
+import type { StageAvailabilityMap } from '../../store';
 import { getWebSocketService } from '../../services';
 
 interface AddStageModalProps {
@@ -24,6 +27,14 @@ export function AddStageModal({ isOpen, onClose, scanId }: AddStageModalProps) {
   const addStage = useScanStore((s) => s.addStage);
   const [selected, setSelected] = useState<StageMeta | null>(null);
   const [config, setConfig] = useState<Record<string, unknown>>({});
+
+  // Availability is judged against the scan being appended to (its subnet),
+  // falling back to the header's subnet when there's no scan yet.
+  const scanSubnet = useScanStore((s) =>
+    scanId ? s.scanHistory.find((h) => h.scan_id === scanId)?.subnet : undefined,
+  );
+  const subnetInput = useUIStore((s) => s.subnetInput);
+  const availability = useStageAvailability(isOpen ? (scanSubnet || subnetInput) : null);
 
   // Reset state when modal opens
   const [prevOpen, setPrevOpen] = useState(false);
@@ -69,7 +80,7 @@ export function AddStageModal({ isOpen, onClose, scanId }: AddStageModalProps) {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Add Stage" size="medium" footer={footer}>
       {!selected ? (
-        <StageTypeGrid onSelect={handleSelect} />
+        <StageTypeGrid onSelect={handleSelect} availability={availability} />
       ) : (
         <StageConfigPanel
           stage={{ stage_type: selected.type, config }}
@@ -81,7 +92,46 @@ export function AddStageModal({ isOpen, onClose, scanId }: AddStageModalProps) {
   );
 }
 
-function StageTypeGrid({ onSelect }: { onSelect: (meta: StageMeta) => void }) {
+function StageTypeGrid({
+  onSelect,
+  availability,
+}: {
+  onSelect: (meta: StageMeta) => void;
+  availability: StageAvailabilityMap | null;
+}) {
+  const renderOption = (meta: StageMeta) => {
+    // Unavailable stages stay visible but inert, with the reason inline, so
+    // users learn why rather than wondering where the option went.
+    const reason = blockedReasonFor(availability, meta.type);
+    const blocked = !!reason;
+    return (
+      <button
+        key={meta.type}
+        type="button"
+        className={`add-stage-option${blocked ? ' add-stage-option--disabled' : ''}`}
+        onClick={() => { if (!blocked) onSelect(meta); }}
+        aria-disabled={blocked ? true : undefined}
+        data-tooltip-id={reason ? 'tooltip' : undefined}
+        data-tooltip-content={reason ? `Unavailable: ${reason}` : undefined}
+      >
+        <i className={`${meta.icon} add-stage-option-icon`} />
+        <div className="add-stage-option-text">
+          <span className="add-stage-option-label">
+            {meta.label}
+            <StageBetaBadge type={meta.type} className="stage-beta-badge--inline" />
+          </span>
+          <span className="add-stage-option-desc">{meta.description}</span>
+          {reason && (
+            <span className="add-stage-option-reason">
+              <i className="fa-solid fa-ban" /> {reason}
+            </span>
+          )}
+        </div>
+        {!blocked && <i className="fa-solid fa-chevron-right add-stage-option-arrow" />}
+      </button>
+    );
+  };
+
   return (
     <div className="add-stage-grid">
       <div className="add-stage-section">
@@ -92,20 +142,7 @@ function StageTypeGrid({ onSelect }: { onSelect: (meta: StageMeta) => void }) {
           Find devices on the network using different protocols
         </p>
         <div className="add-stage-options">
-          {discovery.map((meta) => (
-            <button
-              key={meta.type}
-              className="add-stage-option"
-              onClick={() => onSelect(meta)}
-            >
-              <i className={`${meta.icon} add-stage-option-icon`} />
-              <div className="add-stage-option-text">
-                <span className="add-stage-option-label">{meta.label}</span>
-                <span className="add-stage-option-desc">{meta.description}</span>
-              </div>
-              <i className="fa-solid fa-chevron-right add-stage-option-arrow" />
-            </button>
-          ))}
+          {discovery.map(renderOption)}
         </div>
       </div>
 
@@ -117,24 +154,9 @@ function StageTypeGrid({ onSelect }: { onSelect: (meta: StageMeta) => void }) {
           Scan discovered hosts for open ports and services
         </p>
         <div className="add-stage-options">
-          {scanning.map((meta) => (
-            <button
-              key={meta.type}
-              className="add-stage-option"
-              onClick={() => onSelect(meta)}
-            >
-              <i className={`${meta.icon} add-stage-option-icon`} />
-              <div className="add-stage-option-text">
-                <span className="add-stage-option-label">{meta.label}</span>
-                <span className="add-stage-option-desc">{meta.description}</span>
-              </div>
-              <i className="fa-solid fa-chevron-right add-stage-option-arrow" />
-            </button>
-          ))}
+          {scanning.map(renderOption)}
         </div>
       </div>
     </div>
   );
 }
-
-
