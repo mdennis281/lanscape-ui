@@ -121,10 +121,6 @@ html {
     padding-top: max(20px, calc(var(--titlebar-h) + 8px));
   }
 
-  .modal-backdrop > .modal {
-    max-height: min(90vh, 100%);
-  }
-
   // Screens rendered without the header (the loading screen) still need
   // something to drag the window by. The element lives in index.html.
   body:not(:has(.header)) > .wco-drag-strip {
@@ -196,6 +192,15 @@ html {
     height: var(--header-controls-line);
     padding: 4px 0;
   }
+
+  // In a short window a 90vh modal outgrows the space below the band. A plain
+  // `center` overflows both ways and pushes the title and close button up into
+  // the band. `safe` pins it to the top padding and lets the overflow go
+  // downward. Heights are left alone, so per-modal caps (export, JSON editor)
+  // behave exactly as they do in a tab.
+  .modal-backdrop {
+    align-items: safe center;
+  }
 }
 
 // Phone-width window (the compact two-row layout). Row 1 is the logo and
@@ -207,8 +212,14 @@ html {
     padding-left: var(--titlebar-x);
   }
 
-  .modal-backdrop > .modal {
-    max-height: 100%;
+  // Bottom sheets: the compact rule in _responsive.scss leaves 24px above the
+  // sheet. Here it leaves the band instead. Same selectors, so this replaces
+  // that rule without outranking anything it doesn't.
+  .modal,
+  .modal-small,
+  .modal-medium,
+  .modal-large {
+    max-height: calc(100dvh - max(24px, calc(var(--titlebar-h) + 8px)));
   }
 }
 
