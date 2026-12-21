@@ -1,5 +1,8 @@
 import { isIOS, lockPageZoom, trackHomeIndicator } from './ios';
 import { installLongPressContextMenu, isLongPressEvent } from './longPress';
+import { trackWindowControlsSide } from './wco';
+
+export { isWindowControlsOverlay, titlebarBottom } from './wco';
 
 /**
  * Was this `contextmenu` raised by a finger rather than a mouse?
@@ -13,6 +16,8 @@ export function isTouchContextMenu(e: Event): boolean {
 
 /** Install the platform shims. Call once, before the first render. */
 export function initPlatform(): void {
+  trackWindowControlsSide();
+
   if (!isIOS()) return;
   lockPageZoom();
   trackHomeIndicator();

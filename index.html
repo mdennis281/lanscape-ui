@@ -44,6 +44,10 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Something to drag the window by while the header isn't mounted (the
+         loading screen). Only shown under the window-controls overlay; see
+         _platform.scss. Outside #root so no React state can remove it. -->
+    <div class="wco-drag-strip" aria-hidden="true"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

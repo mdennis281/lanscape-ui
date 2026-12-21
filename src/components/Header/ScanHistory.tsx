@@ -104,6 +104,7 @@ export function ScanHistory({ onNewScan }: { onNewScan?: () => void }) {
       <span
         data-tooltip-id="tooltip"
         data-tooltip-content={historyTooltip}
+        data-tooltip-place="bottom"
         className="scan-history-btn-wrap"
       >
         <button
