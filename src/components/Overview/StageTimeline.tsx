@@ -29,9 +29,14 @@ import {
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useScanStore } from '../../store';
+import { useScanStore, useUIStore } from '../../store';
 import { useDragSensors } from '../../platform/useDragSensors';
 import { getStageMeta } from '../Settings/stageRegistry';
+import {
+  blockedReasonFor,
+  useStageAvailability,
+  useStageBeta,
+} from '../Settings/useStageAvailability';
 import { AddStageModal } from './AddStageModal';
 import { StageEditorModal } from './StageEditorModal';
 import { useStageManager, type ActiveStageCounter, type StageItem } from './useStageManager';
@@ -118,6 +123,10 @@ export function StageTimeline({ onActiveStageChange }: StageTimelineProps) {
   const clearDevices = useScanStore((s) => s.clearDevices);
   const clearScanErrors = useScanStore((s) => s.clearScanErrors);
   const clearScanWarnings = useScanStore((s) => s.clearScanWarnings);
+  // Pre-scan preview: judge stages against the subnet entered in the header.
+  // The backend would skip an unavailable stage at runtime, so flag it early.
+  const subnetInput = useUIStore((s) => s.subnetInput);
+  const availability = useStageAvailability(subnetInput);
   const setCurrentScanId = useScanStore((s) => s.setCurrentScanId);
   const setStatus = useScanStore((s) => s.setStatus);
 
@@ -337,6 +346,7 @@ export function StageTimeline({ onActiveStageChange }: StageTimelineProps) {
                   entry={pipelineConfig.stages[item.index]}
                   staggerIndex={i}
                   dragActive={!!activeId}
+                  unavailableReason={blockedReasonFor(availability, pipelineConfig.stages[item.index]?.stage_type)}
                   onClick={() => setEditorState({ stage: pipelineConfig.stages[item.index], index: item.index })}
                   onContextMenu={(e) => handleStageContextMenu(e, pipelineConfig.stages[item.index], item.index)}
                 />
@@ -435,16 +445,18 @@ function LiveStageIndicator({
   const isDone = stage.finished;
   const offset = circumference - (pct / 100) * circumference;
   const meta = getStageMeta(stage.stage_type);
+  const beta = useStageBeta(stage.stage_type);
+  const label = beta ? `${meta.label} (Beta)` : meta.label;
 
   let tooltipContent: string;
   if (isSkipped) {
-    tooltipContent = `${meta.label}: Skipped — ${stage.skip_reason ?? 'incompatible'}`;
+    tooltipContent = `${label}: Skipped — ${stage.skip_reason ?? 'incompatible'}`;
   } else if (isDone) {
-    tooltipContent = `${meta.label}: ${formatStageRuntime(stage.runtime)}`;
+    tooltipContent = `${label}: ${formatStageRuntime(stage.runtime)}`;
   } else if (isCurrent) {
-    tooltipContent = `${meta.label}: ${Math.round(pct)}%`;
+    tooltipContent = `${label}: ${Math.round(pct)}%`;
   } else {
-    tooltipContent = meta.label;
+    tooltipContent = label;
   }
 
   let stateClass = 'stage-indicator--pending';
@@ -494,6 +506,7 @@ function LiveStageIndicator({
         ) : null}
       </svg>
       <i className={`${meta.icon} stage-indicator-icon`} />
+      {beta && <span className="stage-indicator-beta" aria-hidden="true">β</span>}
     </motion.div>
   );
 }
@@ -506,6 +519,7 @@ function PreviewStageIndicator({
   entry,
   staggerIndex,
   dragActive,
+  unavailableReason: blockedReason,
   onClick,
   onContextMenu,
 }: {
@@ -514,13 +528,16 @@ function PreviewStageIndicator({
   entry: StageEntry;
   staggerIndex: number;
   dragActive: boolean;
+  /** Set when this stage can't run on the current subnet (it'd be skipped). */
+  unavailableReason?: string;
   onClick: () => void;
   onContextMenu: (e: React.MouseEvent) => void;
 }) {
   const meta = getStageMeta(entry.stage_type);
-  const tooltipText = entry.auto
-    ? `${meta.label} (auto: ${entry.reason})`
-    : meta.label;
+  const beta = useStageBeta(entry.stage_type);
+  const label = beta ? `${meta.label} (Beta)` : meta.label;
+  let tooltipText = entry.auto ? `${label} (auto: ${entry.reason})` : label;
+  if (blockedReason) tooltipText += ` — will be skipped: ${blockedReason}`;
 
   const {
     attributes,
@@ -558,7 +575,7 @@ function PreviewStageIndicator({
           ...SPRING,
           delay: staggerIndex * (STAGGER_MS / 1000),
         }}
-        className={`stage-indicator stage-indicator--preview${entry.auto ? ' stage-indicator--auto' : ''}`}
+        className={`stage-indicator stage-indicator--preview${entry.auto ? ' stage-indicator--auto' : ''}${blockedReason ? ' stage-indicator--unavailable' : ''}`}
         data-tooltip-id={showTooltip ? 'tooltip' : undefined}
         data-tooltip-content={showTooltip ? tooltipText : undefined}
         style={{ transformStyle: 'preserve-3d' }}
@@ -572,6 +589,11 @@ function PreviewStageIndicator({
           />
         </svg>
         <i className={`${meta.icon} stage-indicator-icon`} />
+        {blockedReason ? (
+          <i className="fa-solid fa-triangle-exclamation stage-indicator-warn" aria-hidden="true" />
+        ) : beta ? (
+          <span className="stage-indicator-beta" aria-hidden="true">β</span>
+        ) : null}
       </motion.div>
     </div>
   );

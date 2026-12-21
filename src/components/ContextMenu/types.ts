@@ -3,6 +3,8 @@ export interface ContextMenuItem {
   /** Optional second-line description (used by nested-menu submenu entries) */
   description?: string;
   icon?: string;
+  /** Optional small pill shown after the label (e.g. "Beta"). */
+  badge?: string;
   /**
    * Hover tooltip text routed through the global react-tooltip instance.
    * Continues to fire when the item is `disabled` — useful for explaining

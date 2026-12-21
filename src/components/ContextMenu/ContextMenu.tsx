@@ -313,7 +313,10 @@ function MenuItem({
         <span className="ctx-menu-item-icon" />
       )}
       <span className="ctx-menu-item-text">
-        <span className="ctx-menu-item-label">{item.label}</span>
+        <span className="ctx-menu-item-label">
+          {item.label}
+          {item.badge && <span className="stage-beta-badge ctx-menu-item-badge">{item.badge}</span>}
+        </span>
         {item.description && (
           <span className="ctx-menu-item-desc">{item.description}</span>
         )}

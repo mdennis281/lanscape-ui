@@ -8,6 +8,7 @@
 
 import { getStageMeta } from './stageRegistry';
 import { StageSettingsForm } from './StageSettingsForm';
+import { StageBetaBadge } from './StageBadges';
 import { estimateStageTime, estimateUnit, formatEstimate, parseSubnetIpCount } from './stageEstimates';
 import { useUIStore } from '../../store';
 import type { StageEntry, PortListSummary } from '../../types';
@@ -40,6 +41,7 @@ export function StageConfigPanel({ stage, onChange, readOnly, portLists }: Stage
         <div>
           <div className="add-stage-config-label">
             {meta.label}
+            <StageBetaBadge type={stage.stage_type} className="stage-beta-badge--inline" />
             {stage.auto && (
               <span className="stage-card-auto-badge stage-card-auto-badge--inline">Auto</span>
             )}

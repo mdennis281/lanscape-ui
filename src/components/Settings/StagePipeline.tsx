@@ -30,6 +30,10 @@ import { CSS } from '@dnd-kit/utilities';
 import { STAGE_REGISTRY, getStageMeta, type StageMeta } from './stageRegistry';
 import { useDragSensors } from '../../platform/useDragSensors';
 import { StageDetailPane } from './StageDetailPane';
+import { StageBetaBadge, StageUnavailableIcon } from './StageBadges';
+import { blockedReasonFor, useStageAvailability, useStageBeta } from './useStageAvailability';
+import { useStageAvailabilityStore, useUIStore } from '../../store';
+import type { StageAvailabilityMap } from '../../store';
 import { ContextMenu, useContextMenu } from '../ContextMenu';
 import type { ContextMenuItem, ContextMenuSection } from '../ContextMenu';
 import type { StageEntry, PortListSummary } from '../../types';
@@ -101,6 +105,11 @@ export function StagePipeline({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const ctxMenu = useContextMenu();
+
+  // Availability for the subnet currently entered in the header. null while
+  // loading or if the backend can't say → everything stays enabled.
+  const subnetInput = useUIStore((s) => s.subnetInput);
+  const availability = useStageAvailability(subnetInput);
 
   // Pipeline-level section — mirrors the live StageTimeline so the settings
   // modal and the running scan offer the same right-click vocabulary. Items
@@ -375,6 +384,7 @@ export function StagePipeline({
                   index={i}
                   selected={selectedIndex === i}
                   dragActive={!!activeId}
+                  unavailableReason={blockedReasonFor(availability, stage.stage_type)}
                   onSelect={() => onSelect(selectedIndex === i ? null : i)}
                   onContextMenu={(e) => handleStageContextMenu(e, i)}
                   indicatorRef={setIndicatorRef(i)}
@@ -397,6 +407,7 @@ export function StagePipeline({
           <AddStageButton
             open={addMenuOpen}
             setOpen={setAddMenuOpen}
+            availability={availability}
             onAdd={(meta) => {
               setAddMenuOpen(false);
               onAdd({ stage_type: meta.type, config: { ...meta.defaultConfig } });
@@ -463,6 +474,7 @@ function StageIndicator({
   index,
   selected,
   dragActive,
+  unavailableReason: blockedReason,
   onSelect,
   onContextMenu,
   indicatorRef,
@@ -472,6 +484,8 @@ function StageIndicator({
   index: number;
   selected: boolean;
   dragActive: boolean;
+  /** Set when this stage can't run on the current subnet (it'd be skipped). */
+  unavailableReason?: string;
   onSelect: () => void;
   onContextMenu: (e: React.MouseEvent) => void;
   indicatorRef: (el: HTMLElement | null) => void;
@@ -495,9 +509,12 @@ function StageIndicator({
     animateLayoutChanges: () => false,
   });
 
-  const tooltipText = entry.auto
+  const beta = useStageBeta(entry.stage_type);
+  let tooltipText = entry.auto
     ? `${meta.label} (auto: ${entry.reason ?? 'recommended'})`
     : meta.label;
+  if (beta) tooltipText += ' · Beta';
+  if (blockedReason) tooltipText += ` — will be skipped: ${blockedReason}`;
 
   return (
     <div
@@ -527,6 +544,7 @@ function StageIndicator({
           'stage-indicator--preview',
           entry.auto ? 'stage-indicator--auto' : '',
           selected ? 'stage-indicator--selected' : '',
+          blockedReason ? 'stage-indicator--unavailable' : '',
         ].filter(Boolean).join(' ')}
         data-tooltip-id={dragActive ? undefined : 'tooltip'}
         data-tooltip-content={dragActive ? undefined : tooltipText}
@@ -547,7 +565,9 @@ function StageIndicator({
       </motion.div>
 
       <span className={`stage-pipeline-label${selected ? ' stage-pipeline-label--selected' : ''}`}>
-        {meta.label}
+        {blockedReason && <StageUnavailableIcon reason={blockedReason} />}
+        <span className="stage-pipeline-label-text">{meta.label}</span>
+        <StageBetaBadge type={entry.stage_type} className="stage-beta-badge--inline" />
       </span>
     </div>
   );
@@ -575,12 +595,15 @@ function StageDragOverlay({ entry }: { entry: StageEntry }) {
 function AddStageButton({
   open,
   setOpen,
+  availability,
   onAdd,
 }: {
   open: boolean;
   setOpen: (v: boolean) => void;
+  availability: StageAvailabilityMap | null;
   onAdd: (meta: StageMeta) => void;
 }) {
+  const betaByType = useStageAvailabilityStore((s) => s.betaByType);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
 
@@ -593,12 +616,20 @@ function AddStageButton({
 
   const sections: ContextMenuSection[] = useMemo(() => {
     const buildItems = (category: 'discovery' | 'scanning'): ContextMenuItem[] =>
-      STAGE_REGISTRY.filter((s) => s.category === category).map((meta) => ({
-        label: meta.label,
-        description: meta.description,
-        icon: meta.icon,
-        onClick: () => onAdd(meta),
-      }));
+      STAGE_REGISTRY.filter((s) => s.category === category).map((meta) => {
+        // Unavailable stages stay listed (so users learn why) but can't be
+        // picked; the reason replaces the description as an inline hint.
+        const reason = blockedReasonFor(availability, meta.type);
+        return {
+          label: meta.label,
+          description: reason ?? meta.description,
+          icon: meta.icon,
+          badge: betaByType[meta.type] ? 'Beta' : undefined,
+          disabled: !!reason,
+          tooltip: reason ? `Unavailable: ${reason}` : undefined,
+          onClick: () => onAdd(meta),
+        };
+      });
 
     return [{
       items: [
@@ -616,7 +647,7 @@ function AddStageButton({
         },
       ],
     }];
-  }, [onAdd]);
+  }, [onAdd, availability, betaByType]);
 
   return (
     <div className="stage-pipeline-add-wrapper">

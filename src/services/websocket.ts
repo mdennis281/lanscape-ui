@@ -405,6 +405,11 @@ class WebSocketService {
     return this.send('tools.stage_estimate', { stage_type: stageType, config });
   }
 
+  /** Which stage types can run on `subnet` (and which are beta). */
+  async getStageAvailability(subnet: string): Promise<WSResponse> {
+    return this.send('tools.stage_availability', { subnet });
+  }
+
   async isArpSupported(): Promise<WSResponse> {
     return this.send('tools.arp_supported');
   }

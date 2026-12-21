@@ -266,6 +266,32 @@
   }
 }
 
+// Corner markers on timeline indicators (labels only live in tooltips there).
+.stage-indicator-beta,
+.stage-indicator-warn {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  font-size: 9px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.stage-indicator-beta {
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.stage-indicator-warn {
+  color: var(--warning-accent);
+}
+
+// Preview indicators sit at 0.3 opacity, which would bury the warning.
+// Lift the stage and dim only its icon so the marker reads.
+.stage-indicator--preview.stage-indicator--unavailable {
+  opacity: 0.7;
+}
+
 .stage-indicator-ring {
   position: absolute;
   inset: 0;
@@ -398,9 +424,32 @@
   transition: border-color 0.15s, background 0.15s;
   text-align: left;
 
-  &:hover {
+  &:hover:not(&--disabled) {
     border-color: var(--primary-accent);
     background: rgba(var(--primary-accent-rgb), 0.06);
+  }
+
+  // aria-disabled (not native disabled) so the reason tooltip still fires.
+  &--disabled {
+    cursor: not-allowed;
+
+    .add-stage-option-icon,
+    .add-stage-option-label,
+    .add-stage-option-desc {
+      opacity: 0.45;
+    }
+  }
+}
+
+.add-stage-option-reason {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--warning-accent);
+
+  i {
+    font-size: 10px;
   }
 }
 
@@ -411,7 +460,7 @@
   color: var(--text-secondary);
   flex-shrink: 0;
 
-  .add-stage-option:hover & {
+  .add-stage-option:hover:not(.add-stage-option--disabled) & {
     color: var(--primary-accent);
   }
 }
@@ -438,7 +487,7 @@
   color: var(--text-muted);
   flex-shrink: 0;
 
-  .add-stage-option:hover & {
+  .add-stage-option:hover:not(.add-stage-option--disabled) & {
     color: var(--primary-accent);
   }
 }

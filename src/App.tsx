@@ -19,7 +19,7 @@ import { OdometerDebug } from './components/Overview/OdometerDebug';
 import { createWebSocketService } from './services';
 import type { WebSocketService } from './services';
 import { sendLaunchMetric } from './services/analytics';
-import { useConnectionStore, useScanStore, useUIStore } from './store';
+import { useConnectionStore, useScanStore, useStageAvailabilityStore, useUIStore } from './store';
 import { resolveWebSocketURL } from './utils';
 import type { DeviceResult, WSEvent, SubnetInfo, AppInfo } from './types';
 import { applyStageDefaults, applyStagePresets, STAGE_REGISTRY } from './components/Settings/stageRegistry';
@@ -177,12 +177,18 @@ function MainApp() {
     // Restore scan history from backend (ScanManager retains state across refreshes)
     await fetchScanHistory();
 
-    // ── Phase 2: ARP capability check ────────────────────────────────
+    // ── Phase 2: Stage availability ──────────────────────────────────
+    // Which stages can run (and which are beta) now comes from the backend's
+    // `tools.stage_availability`, which replaces the old client-side
+    // `tools.arp_supported` gate. Prime it for the default subnet so the beta
+    // badges and disabled states are ready before the user opens a picker.
+    // The store swallows failures: an older backend just leaves every stage enabled.
     setLoadingStatus('Checking system capabilities…');
 
-    const arpRes = await ws.isArpSupported();
-    const arpSupported = !!(arpRes.success && arpRes.data && (arpRes.data as { supported: boolean }).supported);
-    mergeAppInfo({ arp_supported: arpSupported });
+    const initialSubnet = useUIStore.getState().subnetInput;
+    if (initialSubnet) {
+      await useStageAvailabilityStore.getState().fetchAvailability(initialSubnet);
+    }
 
     // ── Phase 3: Update check ────────────────────────────────────────
     setLoadingStatus('Checking for updates…');
