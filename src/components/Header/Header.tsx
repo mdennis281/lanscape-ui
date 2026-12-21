@@ -351,6 +351,7 @@ export function Header() {
           <span
             data-tooltip-id="tooltip"
             data-tooltip-content={getSubmitTooltip()}
+            data-tooltip-place="bottom"
             className="scan-submit-wrapper"
           >
             <button

@@ -68,6 +68,7 @@ export function SubnetInput({ disabled, onSettingsClick, validation, onSubmit }:
           onClick={onSettingsClick}
           data-tooltip-id="tooltip"
           data-tooltip-content="Advanced scan settings"
+          data-tooltip-place="bottom"
           disabled={disabled}
         >
           <i className="fa-solid fa-gear"></i>
