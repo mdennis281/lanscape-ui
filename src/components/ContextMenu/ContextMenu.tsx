@@ -72,6 +72,14 @@ export function ContextMenu({
     const el = menuRef.current;
     if (!el || sheet) return;
 
+    // Topmost the menu may sit. Under the window-controls overlay the top band
+    // is the title bar: the OS buttons paint over it and a click there drags
+    // the window. titlebarBottom() is 0 everywhere else, so this is plain
+    // MENU_PADDING. Every vertical decision below uses it, so neither the
+    // flip nor the bottom clamp can land the menu in the band.
+    const minY = titlebarBottom() + MENU_PADDING;
+    const maxBottom = window.innerHeight - MENU_PADDING;
+
     let x = 0;
     let y = 0;
     if (position) {
@@ -81,13 +89,14 @@ export function ContextMenu({
       x = anchor.rect.left;
       y = anchor.rect.bottom + ANCHOR_GAP;
     }
+    y = Math.max(y, minY);
 
     // Apply maxHeight to the scrollable body so the chrome (back button) is
     // never clipped. 'auto' = whatever vertical room remains below the menu.
     const body = el.querySelector<HTMLElement>('.ctx-menu-body');
     if (body) {
       if (maxHeight === 'auto') {
-        const available = window.innerHeight - y - MENU_PADDING;
+        const available = maxBottom - y;
         body.style.maxHeight = `${Math.max(MIN_AUTO_HEIGHT, available)}px`;
       } else {
         body.style.maxHeight = `${maxHeight}px`;
@@ -99,21 +108,19 @@ export function ContextMenu({
     if (x + rect.width > window.innerWidth - MENU_PADDING) {
       x = window.innerWidth - rect.width - MENU_PADDING;
     }
-    if (y + rect.height > window.innerHeight - MENU_PADDING) {
+    if (y + rect.height > maxBottom) {
       // For anchored popovers, prefer flipping above the anchor.
-      if (anchor) {
-        const flipped = anchor.rect.top - rect.height - ANCHOR_GAP;
-        y = flipped >= MENU_PADDING ? flipped : window.innerHeight - rect.height - MENU_PADDING;
-      } else {
-        y = window.innerHeight - rect.height - MENU_PADDING;
-      }
+      const flipped = anchor ? anchor.rect.top - rect.height - ANCHOR_GAP : -Infinity;
+      y = flipped >= minY ? flipped : Math.max(minY, maxBottom - rect.height);
     }
-    // Under the window-controls overlay the top band is the title bar: the OS
-    // buttons paint over it and a click there drags the window. Keep the menu
-    // below it. (0 everywhere else, so this is the old MENU_PADDING clamp.)
-    const minY = titlebarBottom() + MENU_PADDING;
+    // Still taller than the room between minY and the bottom edge (a short
+    // window, or the MIN_AUTO_HEIGHT floor): shrink the scrollable body
+    // rather than let the menu run off-screen.
+    if (body && y + rect.height > maxBottom) {
+      const overflow = y + rect.height - maxBottom;
+      body.style.maxHeight = `${Math.max(0, body.getBoundingClientRect().height - overflow)}px`;
+    }
     if (x < MENU_PADDING) x = MENU_PADDING;
-    if (y < minY) y = minY;
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
   }, [position, anchor, maxHeight, stack.length, sheet]);
