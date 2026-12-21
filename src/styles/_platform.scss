@@ -1,3 +1,5 @@
+@use 'variables' as *;
+
 // ============================================
 // Platform: iOS / touch / installed-PWA behaviour
 // ============================================
@@ -71,20 +73,30 @@ html {
 // ── Window Controls Overlay (installed desktop PWA) ─────────────────────
 // With `display_override: ["window-controls-overlay"]` the installed window
 // has no title bar: the OS paints its min/max/close buttons straight over the
-// top of the page. The header becomes the title bar: it is the drag region,
-// and it is inset so nothing sits under the buttons. The buttons are
-// top-right on Windows and top-left on macOS; `--titlebar-x/-w` describe the
-// free strip between them, so this covers both.
+// top of the page (top-right on Windows, top-LEFT on macOS). Anything drawn
+// under them can be neither seen nor clicked. The header becomes the title
+// bar, laid out as the two lines it already has:
+//
+//   line 1  the OS band (--titlebar-line): "Subnet:" and the IP-count tab,
+//           kept to the LEFT so nothing reaches the buttons
+//   line 2  the subnet input and Scan, full width, running under the buttons
+//
+// The logo spans both lines on the left. On macOS the traffic lights own the
+// top-left corner, so it drops to line 2 (`data-wco-controls`, set by
+// src/platform/wco.ts from the overlay geometry). At 100% zoom on Windows the
+// header comes out the same 81px it is in a tab.
+//
+// Everything is keyed on the media query, so it follows the user toggling the
+// overlay off and on (the title-bar chevron) without any JS.
 
 @media (display-mode: window-controls-overlay) {
+  // The WHOLE header drags, not just the band. That also brings
+  // double-click-to-maximise, the system menu and edge snapping.
   .header {
     -webkit-app-region: drag;
     app-region: drag;
-    padding-left: max(var(--horizontal-gutter), var(--titlebar-x));
-    padding-right: max(
-      var(--horizontal-gutter),
-      calc(100vw - var(--titlebar-x) - var(--titlebar-w))
-    );
+    height: auto;
+    padding-top: 0;
   }
 
   // A drag region swallows the pointer before the page sees it, so every
@@ -95,4 +107,112 @@ html {
     -webkit-app-region: no-drag;
     app-region: no-drag;
   }
+
+  // Portaled popovers float over the header's drag region. Without this a
+  // click on a menu item starts a window drag instead of choosing the item.
+  .ctx-menu {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+
+  // Top-anchored overlays treat the band as a safe area. A modal tall enough
+  // to reach it would sit under the OS buttons, inside the drag region.
+  .modal-backdrop {
+    padding-top: max(20px, calc(var(--titlebar-h) + 8px));
+  }
+
+  .modal-backdrop > .modal {
+    max-height: min(90vh, 100%);
+  }
+
+  // Screens rendered without the header (the loading screen) still need
+  // something to drag the window by. The element lives in index.html.
+  body:not(:has(.header)) > .wco-drag-strip {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto;
+    height: var(--titlebar-line);
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+}
+
+// Wide enough for the one-row header: line 1 / line 2 as described above.
+@media (display-mode: window-controls-overlay) and (min-width: #{$bp-compact + 1}) {
+  .header-content {
+    height: calc(var(--titlebar-line) + var(--header-controls-line));
+  }
+
+  .subnet-label-row {
+    height: var(--titlebar-line);
+    align-items: flex-end;
+    justify-content: flex-start;
+    gap: 8px;
+
+    label {
+      align-self: center;
+    }
+  }
+
+  // The tablet layout stretches Scan into a tall icon-over-label tile spanning
+  // both lines, which would put its top half under the OS buttons. Under the
+  // overlay it stays an ordinary button on line 2.
+  .subnet-form .scan-submit-wrapper {
+    height: auto;
+
+    .scan-submit-btn {
+      height: 38px;
+      padding: 0 16px;
+      flex-wrap: nowrap;
+
+      i,
+      span {
+        width: auto;
+        display: inline;
+      }
+
+      i {
+        font-size: inherit;
+        padding: 0;
+      }
+
+      span {
+        font-size: inherit;
+        margin-top: 0;
+      }
+    }
+  }
+
+  // macOS: the traffic lights sit where the logo's top half would be. Drop
+  // the lockup to line 2 rather than indenting the whole bar, which would
+  // leave dead space under the lights.
+  html[data-wco-controls='left'] .header-left {
+    padding-top: var(--titlebar-line);
+  }
+
+  // `.header-logo-img` inherits its height from `.header-left`, and an
+  // inherited height ignores the padding above, so it is set outright.
+  html[data-wco-controls='left'] .header-logo-img {
+    height: var(--header-controls-line);
+    padding: 4px 0;
+  }
+}
+
+// Phone-width window (the compact two-row layout). Row 1 is the logo and
+// history on the left with nothing on the right, so it only needs to be at
+// least as tall as the band, and clear of the traffic lights on macOS.
+@media (display-mode: window-controls-overlay) and (max-width: $bp-compact) {
+  .header-left {
+    height: max(40px, var(--titlebar-line));
+    padding-left: var(--titlebar-x);
+  }
+
+  .modal-backdrop > .modal {
+    max-height: 100%;
+  }
+}
+
+// Hidden everywhere except where the overlay block above turns it on.
+.wco-drag-strip {
+  display: none;
 }

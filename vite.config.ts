@@ -84,9 +84,9 @@ export default defineConfig({
         description: 'Local Network Scanner',
         start_url: './',
         scope: './',
-        // Installed desktop Chromium gets the window-controls overlay (no title
-        // bar; the header is the drag region — see _wco.scss). Everything else
-        // falls back to a plain standalone window.
+        // Installed desktop Chromium gets the window-controls overlay: no title
+        // bar, the header IS the title bar (src/styles/_platform.scss and
+        // src/platform/wco.ts). Everything else falls back to standalone.
         display: 'standalone',
         display_override: ['window-controls-overlay', 'standalone'],
         // The header colour, so the WCO buttons blend into it.

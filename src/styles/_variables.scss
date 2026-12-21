@@ -98,9 +98,17 @@ $bp-compact: 600px;
 
 // Window Controls Overlay (installed desktop PWA). The strip the title bar
 // would have occupied, next to the OS window buttons. The fallbacks are the
-// no-overlay case: full width, no indent. See _platform.scss.
---titlebar-x: env(titlebar-area-x, 0px);
+// no-overlay case (no band, full width, no indent), so these are inert in a
+// tab. `0px`, not `0`: a unitless zero inside calc() invalidates the whole
+// declaration. See _platform.scss.
+--titlebar-h: env(titlebar-area-height, 0px); // ~33px at 100% on Windows; set by OS + DPI
+--titlebar-x: env(titlebar-area-x, 0px);      // > 0 only when the buttons are on the left (macOS)
 --titlebar-w: env(titlebar-area-width, 100vw);
+// Height of the header's first line under the overlay. Page zoom divides the
+// band (150% zoom gives ~22px), so it has a floor that still fits a label.
+--titlebar-line: max(var(--titlebar-h), 1.75rem);
+// Line 2 under the overlay: the 38px subnet input / Scan button + their 1px offset.
+--header-controls-line: 39px;
 
 // Minimum touch target on coarse pointers (Apple HIG: 44pt).
 --tap-target: 44px;
