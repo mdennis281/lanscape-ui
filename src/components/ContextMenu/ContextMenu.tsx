@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import type { ContextMenuProps, ContextMenuItem, ContextMenuSection } from './types';
 import { getGlobalSection } from './globalMenuItems';
+import { titlebarBottom } from '../../platform';
 
 const MENU_PADDING = 6;       // distance from viewport edges
 const ANCHOR_GAP = 6;         // distance between anchor and menu
@@ -107,8 +108,12 @@ export function ContextMenu({
         y = window.innerHeight - rect.height - MENU_PADDING;
       }
     }
+    // Under the window-controls overlay the top band is the title bar: the OS
+    // buttons paint over it and a click there drags the window. Keep the menu
+    // below it. (0 everywhere else, so this is the old MENU_PADDING clamp.)
+    const minY = titlebarBottom() + MENU_PADDING;
     if (x < MENU_PADDING) x = MENU_PADDING;
-    if (y < MENU_PADDING) y = MENU_PADDING;
+    if (y < minY) y = minY;
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
   }, [position, anchor, maxHeight, stack.length, sheet]);
