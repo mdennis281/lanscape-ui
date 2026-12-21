@@ -134,7 +134,10 @@ html {
 }
 
 // Wide enough for the one-row header: line 1 / line 2 as described above.
-@media (display-mode: window-controls-overlay) and (min-width: #{$bp-compact + 1}) {
+// `width >` is the exact complement of the compact block's `max-width`.
+// `min-width: 601px` would leave fractional widths (page zoom, 125%/150% DPR)
+// matching neither. Range syntax is safe: WCO itself needs Chromium 105+.
+@media (display-mode: window-controls-overlay) and (width > #{$bp-compact}) {
   .header-content {
     height: calc(var(--titlebar-line) + var(--header-controls-line));
   }
