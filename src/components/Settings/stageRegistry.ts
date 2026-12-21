@@ -42,6 +42,15 @@ export const STAGE_REGISTRY: StageMeta[] = [
     presets: {} as Record<PresetName, Record<string, unknown>>,
   },
   {
+    type: 'arp_query',
+    label: 'ARP Query',
+    description: 'Read the OS ARP table — no probing; needs a primed table',
+    icon: 'fa-solid fa-table-list',
+    category: 'discovery',
+    defaultConfig: {},
+    presets: {} as Record<PresetName, Record<string, unknown>>,
+  },
+  {
     type: 'poke_arp_discovery',
     label: 'Poke + ARP',
     description: 'TCP poke followed by ARP cache check',

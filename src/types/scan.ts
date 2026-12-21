@@ -51,6 +51,7 @@ export interface HostnameConfig {
 export type StageType =
   | 'icmp_discovery'
   | 'arp_discovery'
+  | 'arp_query'
   | 'poke_arp_discovery'
   | 'icmp_arp_discovery'
   | 'ipv6_ndp_discovery'
@@ -65,6 +66,13 @@ export interface ICMPDiscoveryConfig {
 
 export interface ARPDiscoveryConfig {
   arp_config?: ArpConfig;
+  hostname_config?: HostnameConfig;
+  t_cnt?: number;
+}
+
+/** ARP Query: reads the OS ARP table without probing (assumes it is primed). */
+export interface ARPQueryConfig {
+  neighbor_table_config?: NeighborTableConfig;
   hostname_config?: HostnameConfig;
   t_cnt?: number;
 }
@@ -108,6 +116,7 @@ export interface PortScanStageConfig {
 export type AnyStageConfig =
   | ICMPDiscoveryConfig
   | ARPDiscoveryConfig
+  | ARPQueryConfig
   | PokeARPDiscoveryConfig
   | ICMPARPDiscoveryConfig
   | IPv6NDPDiscoveryConfig
@@ -302,6 +311,14 @@ export interface SubnetTestResult {
   is_ipv6?: boolean;
   is_local?: boolean;
   matching_interface?: string | null;
+}
+
+/** One entry of `tools.stage_availability` — can this stage run on a subnet? */
+export interface StageAvailability {
+  stage_type: StageType;
+  beta: boolean;
+  available: boolean;
+  reason: string | null;
 }
 
 // ── App info ─────────────────────────────────────────────────────────

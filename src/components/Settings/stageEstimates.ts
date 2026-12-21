@@ -34,6 +34,12 @@ function arpEstimate(config: Record<string, unknown>): number {
   return num(ac, 'attempts', 1) * num(ac, 'timeout', 2.0);
 }
 
+/** Fixed cost: wait for one neighbor-table refresh (interval + fetch). */
+function arpQueryEstimate(config: Record<string, unknown>): number {
+  const ntc = nested(config, 'neighbor_table_config');
+  return num(ntc, 'refresh_interval', 2.0) + num(ntc, 'command_timeout', 5.0);
+}
+
 function pokeArpEstimate(config: Record<string, unknown>): number {
   const pc = nested(config, 'poke_config');
   const cc = nested(config, 'arp_cache_config');
@@ -90,6 +96,7 @@ type EstimatorFn = (config: Record<string, unknown>, portLists?: PortListSummary
 const ESTIMATORS: Record<StageType, EstimatorFn> = {
   icmp_discovery: icmpEstimate,
   arp_discovery: arpEstimate,
+  arp_query: arpQueryEstimate,
   poke_arp_discovery: pokeArpEstimate,
   icmp_arp_discovery: icmpArpEstimate,
   ipv6_ndp_discovery: ipv6NdpEstimate,
@@ -101,7 +108,7 @@ const ESTIMATORS: Record<StageType, EstimatorFn> = {
  * Estimate seconds for one unit of work.
  * Discovery stages: one IP (worst-case, no hostname resolution).
  * Port scan: one device (all ports, worst-case timeouts).
- * IPv6 stages: fixed overhead.
+ * Fixed-cost stages (IPv6, ARP Query): fixed overhead.
  */
 export function estimateStageTime(
   stageType: StageType,
@@ -113,10 +120,18 @@ export function estimateStageTime(
   return Math.round(fn(config, portLists) * 100) / 100;
 }
 
+/**
+ * True for stages whose cost is a fixed overhead rather than per-IP
+ * (they read a table or listen, instead of probing each address).
+ */
+export function isFixedCostStage(stageType: StageType): boolean {
+  return stageType.startsWith('ipv6_') || stageType === 'arp_query';
+}
+
 /** Unit label describing what the per-job estimate measures. */
 export function estimateUnit(stageType: StageType): string {
   if (stageType === 'port_scan') return '/ device';
-  if (stageType.startsWith('ipv6_')) return 'fixed';
+  if (isFixedCostStage(stageType)) return 'fixed';
   return '/ IP';
 }
 
@@ -144,7 +159,7 @@ export function parseSubnetIpCount(subnet: string): number | null {
 /**
  * Estimate total scan time for an entire subnet.
  * Discovery stages: parallelised by t_cnt threads.
- * IPv6 stages: fixed overhead, not IP-count dependent — returns that fixed value.
+ * Fixed-cost stages (IPv6, ARP Query): not IP-count dependent — returns that fixed value.
  * Port scan: returns null (depends on device count, not IP count).
  */
 export function estimateTotalForSubnet(
@@ -155,7 +170,7 @@ export function estimateTotalForSubnet(
 ): number | null {
   if (stageType === 'port_scan') return null;
   const perUnit = estimateStageTime(stageType, config, portLists);
-  if (stageType.startsWith('ipv6_')) return perUnit;
+  if (isFixedCostStage(stageType)) return perUnit;
   const tCnt = (config.t_cnt as number) ?? 96;
   return Math.ceil(ipCount / Math.max(1, tCnt)) * perUnit;
 }
