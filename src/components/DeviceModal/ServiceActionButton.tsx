@@ -1,17 +1,24 @@
 import { useEffect, useState } from 'react';
+import { copyText } from '../../utils';
 import type { ServiceAction } from '../../utils';
 
-const COPIED_MS = 1500;
+const RESULT_MS = 1500;
+
+const COPY_ICONS = {
+  idle: 'fa-solid fa-terminal',
+  copied: 'fa-solid fa-check',
+  failed: 'fa-solid fa-xmark',
+};
 
 /** Small button beside a port: opens its web page, or copies its SSH command. */
 export function ServiceActionButton({ action }: { action: ServiceAction }) {
-  const [copied, setCopied] = useState(false);
+  const [result, setResult] = useState<keyof typeof COPY_ICONS>('idle');
 
   useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), COPIED_MS);
+    if (result === 'idle') return;
+    const timer = setTimeout(() => setResult('idle'), RESULT_MS);
     return () => clearTimeout(timer);
-  }, [copied]);
+  }, [result]);
 
   if (action.kind === 'web') {
     return (
@@ -29,18 +36,24 @@ export function ServiceActionButton({ action }: { action: ServiceAction }) {
     );
   }
 
+  const tooltip = {
+    idle: `Copy "${action.value}"`,
+    copied: 'Copied!',
+    failed: `Couldn't copy. Run: ${action.value}`,
+  }[result];
+
   return (
     <button
       type="button"
       className="port-action"
-      onClick={() => {
-        navigator.clipboard.writeText(action.value).then(() => setCopied(true), () => {});
+      onClick={async () => {
+        setResult(await copyText(action.value) ? 'copied' : 'failed');
       }}
       aria-label={`Copy ${action.value}`}
       data-tooltip-id="tooltip"
-      data-tooltip-content={copied ? 'Copied!' : `Copy "${action.value}"`}
+      data-tooltip-content={tooltip}
     >
-      <i className={copied ? 'fa-solid fa-check' : 'fa-solid fa-terminal'} />
+      <i className={COPY_ICONS[result]} />
     </button>
   );
 }
