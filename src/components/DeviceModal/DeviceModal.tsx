@@ -4,6 +4,10 @@ import type { DeviceResult, PortServiceDetail, ServiceResponseGroup } from '../.
 import { getWebSocketService } from '../../services/websocket';
 import { useScanStore } from '../../store/scanStore';
 import { STAGE_REGISTRY } from '../Settings/stageRegistry';
+import { getServiceActions } from '../../utils';
+import type { ServiceAction } from '../../utils';
+import { ServiceActionButton } from './ServiceActionButton';
+import { WakeButton } from './WakeButton';
 
 interface DeviceModalProps {
   device: DeviceResult | null;
@@ -16,15 +20,17 @@ function PortBadge({
   hasServiceInfo,
   isSelected,
   isLoading,
+  action,
   onClick 
 }: { 
   port: number; 
   hasServiceInfo: boolean;
   isSelected: boolean;
   isLoading: boolean;
+  action?: ServiceAction;
   onClick: () => void;
 }) {
-  return (
+  const badge = (
     <button
       className={`port-badge clickable ${hasServiceInfo ? 'has-response' : ''} ${isSelected ? 'selected' : ''}`}
       onClick={onClick}
@@ -33,6 +39,13 @@ function PortBadge({
     >
       {isLoading && isSelected ? <i className="fa-solid fa-spinner fa-spin" /> : port}
     </button>
+  );
+  if (!action) return badge;
+  return (
+    <span className="port-badge-group">
+      {badge}
+      <ServiceActionButton action={action} />
+    </span>
   );
 }
 
@@ -184,6 +197,7 @@ export function DeviceModal({ device, onClose }: DeviceModalProps) {
 
   // Create a lookup set of ports that have service info
   const portsWithServiceInfo = new Set(serviceInfo.map(info => info.port));
+  const actionByPort = new Map(getServiceActions(device).map(action => [action.port, action]));
   
   // Fetch port detail from backend
   const loadPortDetail = async (port: number) => {
@@ -296,7 +310,8 @@ export function DeviceModal({ device, onClose }: DeviceModalProps) {
             </div>
             <div className="device-info-row">
               <span className="device-info-label">MAC Address</span>
-              <span className="device-info-value">{device.mac_addr || '—'}</span>
+              <span className="device-info-value device-info-mac">{device.mac_addr || '—'}</span>
+              {device.mac_addr && <WakeButton key={device.mac_addr} mac={device.mac_addr} />}
             </div>
             <div className="device-info-row">
               <span className="device-info-label">Manufacturer</span>
@@ -370,6 +385,7 @@ export function DeviceModal({ device, onClose }: DeviceModalProps) {
                               hasServiceInfo={portsWithServiceInfo.has(port)}
                               isSelected={port === selectedPort}
                               isLoading={port === loadingPort}
+                              action={actionByPort.get(port)}
                               onClick={() => togglePort(port)}
                             />
                           ))}
@@ -407,6 +423,7 @@ export function DeviceModal({ device, onClose }: DeviceModalProps) {
                               hasServiceInfo={portsWithServiceInfo.has(port)}
                               isSelected={port === selectedPort}
                               isLoading={port === loadingPort}
+                              action={actionByPort.get(port)}
                               onClick={() => togglePort(port)}
                             />
                           ))}

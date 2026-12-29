@@ -134,6 +134,65 @@
   }
 }
 
+// Port badge with an attached action (open in browser / copy SSH command)
+
+.port-badge-group {
+  display: inline-flex;
+  align-items: stretch;
+
+  .port-badge {
+    flex: 1;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+}
+
+.port-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  padding: 0 8px;
+  background: var(--input-bg);
+  color: var(--text-muted);
+  border: none;
+  border-left: 1px solid var(--card-border);
+  border-radius: 0 var(--border-radius-sm) var(--border-radius-sm) 0;
+  font-size: 11px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--primary-accent);
+    background: var(--card-bg);
+  }
+}
+
+// Wake-on-LAN
+
+// The status text wraps under the button before the MAC breaks mid-address.
+.device-info-mac {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.device-wake {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.device-wake-status {
+  font-size: 12px;
+  color: var(--text-muted);
+
+  &.error { color: var(--danger-accent); }
+}
+
 // Services
 
 .services-list {

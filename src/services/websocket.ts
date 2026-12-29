@@ -426,6 +426,11 @@ class WebSocketService {
     return this.send('tools.update_check');
   }
 
+  /** Broadcast a Wake-on-LAN packet. Resolves once sent; there is no reply from the device. */
+  async wakeOnLan(mac: string): Promise<WSResponse> {
+    return this.send('tools.wake_on_lan', { mac });
+  }
+
   // Debug handler methods
   async getJobStats(): Promise<WSResponse> {
     return this.send('debug.job_stats');
