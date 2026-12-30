@@ -10,6 +10,7 @@ import {
   NUMBER_ANIMATION,
   TIME_ANIMATION,
 } from './counter';
+import type { WheelSpec } from './counter';
 
 // ============================================================================
 // JIGGLE ANIMATION — Damped oscillation for lock-in effect
@@ -37,6 +38,94 @@ function jiggleOffset(progress: number, wasFractional: boolean): number {
 }
 
 // ============================================================================
+// SHARED COUNTER ANIMATION — Rolls to a value, then optionally settles
+// ============================================================================
+
+/**
+ * Wheel positions for an integer counter.
+ *
+ * The Geneva mechanism leaves a wheel leaning toward its next digit whenever
+ * the digit to its right is close to carrying (12728 shows the 2 on its way to
+ * 3). That is right while counting but looks stuck on a final number, so
+ * `locked` straightens every wheel once the roll to `targetValue` is done.
+ */
+function useCounterPositions(targetValue: number, specs: WheelSpec[], locked: boolean): number[] {
+  const [positions, setPositions] = useState<number[]>(() =>
+    locked ? settledPositions(targetValue, specs) : computePositions(targetValue, specs)
+  );
+  // What is on screen right now, so an interrupted animation continues from it
+  const shownRef = useRef({ value: targetValue, positions, specs });
+
+  useEffect(() => {
+    let frame = 0;
+
+    const show = (value: number, next: number[]) => {
+      shownRef.current = { value, positions: next, specs };
+      setPositions(next);
+    };
+
+    const settle = () => {
+      const from = shownRef.current.positions;
+      const to = settledPositions(targetValue, specs);
+      const wasFractional = from.map((pos, i) => Math.abs(pos - to[i]) > 0.01);
+      if (!wasFractional.includes(true)) {
+        show(targetValue, to);
+        return;
+      }
+      const startTime = performance.now();
+      const animate = (now: number) => {
+        const progress = Math.min(1, Math.max(0, now - startTime) / JIGGLE_DURATION);
+        if (progress >= 1) {
+          show(targetValue, to);
+          return;
+        }
+        const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
+        show(targetValue, to.map((target, i) =>
+          from[i] + (target - from[i]) * eased + jiggleOffset(progress, wasFractional[i])
+        ));
+        frame = requestAnimationFrame(animate);
+      };
+      frame = requestAnimationFrame(animate);
+    };
+
+    const { value: startValue, positions: startPositions, specs: startSpecs } = shownRef.current;
+    const diff = targetValue - startValue;
+    const sameWheels = startSpecs === specs;
+
+    // Wheels were added or removed: redraw at once so digits stay aligned
+    if (!sameWheels) show(startValue, computePositions(startValue, specs));
+
+    if (diff === 0) {
+      if (locked) settle();
+    } else {
+      // A settled counter starts upright; fade that difference out so its
+      // wheels don't jump to their leaning position on the first frame.
+      const base = computePositions(startValue, specs);
+      const offsets = base.map((pos, i) => (sameWheels ? startPositions[i] - pos : 0));
+      const duration = animationDuration(diff, NUMBER_ANIMATION);
+      const startTime = performance.now();
+
+      const animate = (now: number) => {
+        const progress = Math.min(1, Math.max(0, now - startTime) / duration);
+        if (progress >= 1) {
+          show(targetValue, computePositions(targetValue, specs));
+          if (locked) settle();
+          return;
+        }
+        const value = startValue + diff * NUMBER_ANIMATION.easing(progress);
+        show(value, computePositions(value, specs).map((pos, i) => pos + offsets[i] * (1 - progress)));
+        frame = requestAnimationFrame(animate);
+      };
+      frame = requestAnimationFrame(animate);
+    }
+
+    return () => cancelAnimationFrame(frame);
+  }, [targetValue, specs, locked]);
+
+  return positions;
+}
+
+// ============================================================================
 // ODOMETER COMPONENT — Decimal counter with Geneva mechanism animation
 // ============================================================================
 
@@ -44,6 +133,8 @@ interface OdometerProps {
   value: number;
   digits: number;  // How many digits to display (pads with zeros)
   className?: string;
+  /** When true, the value is final: wheels straighten once it is reached */
+  locked?: boolean;
 }
 
 /**
@@ -53,63 +144,10 @@ interface OdometerProps {
  * each wheel's position via the Geneva mechanism. Higher digits only roll
  * when the digit to their right passes through the carry transition zone.
  */
-export function Odometer({ value, digits, className = '' }: OdometerProps) {
+export function Odometer({ value, digits, className = '', locked = false }: OdometerProps) {
   // Memoize specs so we don't cancel animations on every render
   const specs = useMemo(() => decimalSpecs(digits), [digits]);
-  const targetValue = Math.max(0, Math.floor(value));
-
-  const prevValueRef = useRef(targetValue);
-  const frameRef = useRef<number | null>(null);
-  const [positions, setPositions] = useState<number[]>(() =>
-    computePositions(targetValue, specs)
-  );
-
-  // Reset positions immediately when digits changes (specs array changed)
-  useEffect(() => {
-    setPositions(computePositions(targetValue, specs)); // eslint-disable-line react-hooks/set-state-in-effect -- sync to spec change
-  }, [digits]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    const startValue = prevValueRef.current;
-    if (targetValue === startValue) return;
-
-    // Cancel any running animation
-    if (frameRef.current) cancelAnimationFrame(frameRef.current);
-
-    const diff = targetValue - startValue;
-    const duration = animationDuration(diff, NUMBER_ANIMATION);
-    const { easing } = NUMBER_ANIMATION;
-    const startTime = performance.now();
-
-    const animate = (now: number) => {
-      const elapsed = now - startTime;
-      const progress = Math.min(1, elapsed / duration);
-      const currentV = startValue + diff * easing(progress);
-      setPositions(computePositions(currentV, specs));
-
-      if (progress < 1) {
-        frameRef.current = requestAnimationFrame(animate);
-      } else {
-        // Final frame: compute positions at exact target
-        setPositions(computePositions(targetValue, specs));
-        frameRef.current = null;
-      }
-    };
-
-    frameRef.current = requestAnimationFrame(animate);
-    prevValueRef.current = targetValue;
-
-    return () => {
-      if (frameRef.current) cancelAnimationFrame(frameRef.current);
-    };
-  }, [targetValue, specs]);
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (frameRef.current) cancelAnimationFrame(frameRef.current);
-    };
-  }, []);
+  const positions = useCounterPositions(Math.max(0, Math.floor(value)), specs, locked);
 
   return (
     <span className={`odometer ${className}`}>
@@ -128,65 +166,17 @@ interface HexOdometerProps {
   value: number;
   digits: number;  // How many hex digits to display (pads with zeros)
   className?: string;
+  /** When true, the value is final: wheels straighten once it is reached */
+  locked?: boolean;
 }
 
 /**
  * Hexadecimal odometer with realistic mechanical animation.
  * Displays values 0-F per digit, using the same Geneva mechanism as decimal.
  */
-export function HexOdometer({ value, digits, className = '' }: HexOdometerProps) {
+export function HexOdometer({ value, digits, className = '', locked = false }: HexOdometerProps) {
   const specs = useMemo(() => hexSpecs(digits), [digits]);
-  const targetValue = Math.max(0, Math.floor(value));
-
-  const prevValueRef = useRef(targetValue);
-  const frameRef = useRef<number | null>(null);
-  const [positions, setPositions] = useState<number[]>(() =>
-    computePositions(targetValue, specs)
-  );
-
-  // Reset positions when digits changes
-  useEffect(() => {
-    setPositions(computePositions(targetValue, specs)); // eslint-disable-line react-hooks/set-state-in-effect -- sync to spec change
-  }, [digits]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    const startValue = prevValueRef.current;
-    if (targetValue === startValue) return;
-
-    if (frameRef.current) cancelAnimationFrame(frameRef.current);
-
-    const diff = targetValue - startValue;
-    const duration = animationDuration(diff, NUMBER_ANIMATION);
-    const { easing } = NUMBER_ANIMATION;
-    const startTime = performance.now();
-
-    const animate = (now: number) => {
-      const elapsed = now - startTime;
-      const progress = Math.min(1, elapsed / duration);
-      const currentV = startValue + diff * easing(progress);
-      setPositions(computePositions(currentV, specs));
-
-      if (progress < 1) {
-        frameRef.current = requestAnimationFrame(animate);
-      } else {
-        setPositions(computePositions(targetValue, specs));
-        frameRef.current = null;
-      }
-    };
-
-    frameRef.current = requestAnimationFrame(animate);
-    prevValueRef.current = targetValue;
-
-    return () => {
-      if (frameRef.current) cancelAnimationFrame(frameRef.current);
-    };
-  }, [targetValue, specs]);
-
-  useEffect(() => {
-    return () => {
-      if (frameRef.current) cancelAnimationFrame(frameRef.current);
-    };
-  }, []);
+  const positions = useCounterPositions(Math.max(0, Math.floor(value)), specs, locked);
 
   return (
     <span className={`odometer ${className}`}>

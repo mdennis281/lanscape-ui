@@ -99,6 +99,7 @@ export function OdometerDebug() {
   // Number odometer state
   const [numValue, setNumValue] = useState(0);
   const [numDigits, setNumDigits] = useState(3);
+  const [numLocked, setNumLocked] = useState(false);
   const [showTests, setShowTests] = useState(false);
 
   // Time odometer state
@@ -129,7 +130,7 @@ export function OdometerDebug() {
       {/* ─── Number Odometer ─────────────────────────── */}
       <Section title="Number Odometer">
         <div style={displayStyle}>
-          <Odometer value={numValue} digits={numDigits} />
+          <Odometer value={numValue} digits={numDigits} locked={numLocked} />
         </div>
 
         <PositionReadout value={numValue} specs={decSpecs} label="Positions" />
@@ -160,6 +161,7 @@ export function OdometerDebug() {
           <button onClick={() => setNumValue((v) => v + 10)} style={buttonStyle}>+10</button>
           <button onClick={() => setNumValue((v) => Math.max(0, v - 100))} style={buttonStyle}>−100</button>
           <button onClick={() => setNumValue((v) => v + 100)} style={buttonStyle}>+100</button>
+          <button onClick={() => setNumLocked((l) => !l)} style={buttonStyle}>{numLocked ? '🔓 Unlock' : '🔒 Lock'}</button>
         </div>
 
         <div style={{ marginTop: '12px' }}>
