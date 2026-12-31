@@ -5,6 +5,7 @@ import { ContextMenu, useContextMenu } from '../ContextMenu';
 import { ExportModal } from '../ExportModal';
 import type { ContextMenuSection } from '../ContextMenu';
 import type { DeviceResult } from '../../types';
+import { copyText, getServiceActions, openWebService } from '../../utils';
 
 interface DeviceTableProps {
   onDeviceClick?: (device: DeviceResult) => void;
@@ -100,6 +101,9 @@ export function DeviceTable({ onDeviceClick }: DeviceTableProps) {
       ...(device.ipv4_addresses || []),
       ...(device.ipv6_addresses || []),
     ]));
+    const actions = getServiceActions(device);
+    const webActions = actions.filter((a) => a.kind === 'web');
+    const sshActions = actions.filter((a) => a.kind === 'ssh');
 
     return [
       {
@@ -110,6 +114,14 @@ export function DeviceTable({ onDeviceClick }: DeviceTableProps) {
             icon: 'fa-solid fa-eye',
             onClick: () => onDeviceClick?.(device),
           },
+          ...(webActions.length > 0 ? [{
+            label: 'Open',
+            icon: 'fa-solid fa-arrow-up-right-from-square',
+            items: webActions.map((action) => ({
+              label: action.value,
+              onClick: () => openWebService(action.value),
+            })),
+          }] : []),
           {
             label: 'Export',
             icon: 'fa-solid fa-file-export',
@@ -131,17 +143,21 @@ export function DeviceTable({ onDeviceClick }: DeviceTableProps) {
             items: [
               {
                 label: 'IP',
-                onClick: () => { navigator.clipboard.writeText(device.ip); },
+                onClick: () => { void copyText(device.ip); },
               },
               {
                 label: 'MAC',
                 disabled: !device.mac_addr,
-                onClick: () => { if (device.mac_addr) navigator.clipboard.writeText(device.mac_addr); },
+                onClick: () => { if (device.mac_addr) void copyText(device.mac_addr); },
               },
               {
                 label: 'IP list (CSV)',
-                onClick: () => { navigator.clipboard.writeText(allIps.join(', ')); },
+                onClick: () => { void copyText(allIps.join(', ')); },
               },
+              ...sshActions.map((action) => ({
+                label: action.value,
+                onClick: () => { void copyText(action.value); },
+              })),
             ],
           },
         ],

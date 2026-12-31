@@ -98,6 +98,9 @@ export function Overview() {
   // Use counter total to determine digit count (so completed aligns properly)
   const counterDigits = Math.max(digitCount(counter.total), 1);
 
+  // The count is final once its stage is done, or the scan stopped early
+  const counterLocked = !isRunning || (counter.total > 0 && counter.completed >= counter.total);
+
   return (
     <>
     <div className="scan-stats">
@@ -109,9 +112,9 @@ export function Overview() {
       <div className="scan-stats-content">
         {/* Counter driven by the active stage */}
         <div className="scan-stat">
-          <Odometer value={counter.completed} digits={counterDigits} className="scan-stat-value" />
+          <Odometer value={counter.completed} digits={counterDigits} className="scan-stat-value" locked={counterLocked} />
           <span className="scan-stat-sep">/</span>
-          <Odometer value={counter.total} digits={counterDigits} className="scan-stat-value muted" />
+          <Odometer value={counter.total} digits={counterDigits} className="scan-stat-value muted" locked />
           <span className="scan-stat-label">{counter.label}</span>
         </div>
 
